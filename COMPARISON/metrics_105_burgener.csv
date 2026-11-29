@@ -3,17 +3,17 @@ Raster,105_ma_knn_idw_power4.0_smooth2.0_class-thirds_kdtree.tif
 
 "Matriz de confusao (linhas=GeoTIFF, colunas=Burgener)"
 ,Seco,Semi-arido,Umido
-Seco,7450,4836,5539
-Semi-arido,38583,14450,113704
-Umido,1673,5969,154665
+Seco,7460,4843,5541
+Semi-arido,38573,14443,111999
+Umido,1673,5969,156368
 
 Similaridade por classe
 Classe,IoU (%),Recall (%),Precisao (%),Area GeoTIFF (%),Area Burgener (%)
-Seco,12.83,41.80,15.62,5.14,13.75
-Semi-arido,8.14,8.67,57.22,48.07,7.28
-Umido,54.93,95.29,56.47,46.79,78.97
+Seco,12.84,41.81,15.64,5.14,13.75
+Semi-arido,8.21,8.75,57.19,47.57,7.28
+Umido,55.54,95.34,57.09,47.28,78.97
 
 Similaridade geral
-Acuracia global (%),50.90
-Kappa de Cohen,0.1656
+Acuracia global (%),51.39
+Kappa de Cohen,0.1690
 Pixels comparados,346869

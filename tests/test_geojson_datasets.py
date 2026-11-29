@@ -64,6 +64,24 @@ def test_conceptual_points_drop_from_drawing_and_stay_in_interpolation():
     assert list(values) == [3.0, 2.0, 1.0, 3.0, 2.0]
 
 
+def test_null_geometry_is_skipped():
+    points = {
+        'type': 'FeatureCollection',
+        'features': [
+            {'type': 'Feature', 'properties': {'Climate_Cl': 'H'},
+             'geometry': {'type': 'Point', 'coordinates': [10.0, 20.0]}},
+            {'type': 'Feature', 'properties': {'Climate_Cl': 'D', 'ID': '9'},
+             'geometry': None},
+        ],
+    }
+    coords, values = renderer.extract_points_and_values(points)
+    assert coords.shape == (1, 2)
+    assert list(values) == [3.0]
+    _, _, weights = renderer.extract_points_values_weights(points)
+    assert len(weights) == 1
+    assert renderer.get_geojson_bounds(points) == [[20.0, 10.0], [20.0, 10.0]]
+
+
 def test_paleozone_labels_normalize_humid_typo():
     assert renderer.paleozone_climate_class({'Paleozona': 'humid'}) == 'H'
     assert renderer.paleozone_display_label({'Paleozona': 'humid'}) == 'Humid'

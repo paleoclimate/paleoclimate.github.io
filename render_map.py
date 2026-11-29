@@ -957,7 +957,7 @@ def get_geojson_bounds(geojson_data):
     """Calculate bounds from GeoJSON features."""
     all_coords = []
     for feature in geojson_data.get('features', []):
-        geom = feature.get('geometry', {})
+        geom = feature.get('geometry') or {}
         if geom.get('type') == 'Point':
             coords = geom.get('coordinates', [])
             if coords:
@@ -1513,7 +1513,7 @@ def extract_points_values_weights(points_data):
     points, values = extract_points_and_values(points_data)
     weights = []
     for feature in points_data.get('features', []):
-        geom = feature.get('geometry', {})
+        geom = feature.get('geometry') or {}
         if geom.get('type') == 'Point' and geom.get('coordinates'):
             props = feature.get('properties') or {}
             weights.append(float(props.get(ANCHOR_WEIGHT_KEY, DEFAULT_CITATION_WEIGHT)))
@@ -1556,7 +1556,7 @@ def extract_points_and_values(points_data):
     points = []
     values = []
     for feature in points_data.get('features', []):
-        geom = feature.get('geometry', {})
+        geom = feature.get('geometry') or {}
         props = feature.get('properties', {})
         if geom.get('type') == 'Point':
             coords = geom.get('coordinates', [])
@@ -2342,7 +2342,7 @@ def create_raster_overlay(geotiff_path, map_obj, raster_img_path='raster_overlay
                 override_index = 0
                 override_count = len(point_values_override) if point_values_override is not None else 0
                 for feature in points_data.get('features', []):
-                    geom = feature.get('geometry', {})
+                    geom = feature.get('geometry') or {}
                     props = feature.get('properties', {})
                     
                     if geom.get('type') == 'Point':
@@ -3725,7 +3725,7 @@ def create_map(points_data, coastline_data, geotiff_path=None, output_file='map.
     coord_groups = OrderedDict()
     drawn_features = drawable_point_features(points_data)
     for feature in drawn_features:
-        geom = feature.get('geometry', {})
+        geom = feature.get('geometry') or {}
         if geom.get('type') == 'Point':
             coords = geom.get('coordinates', [])
             if coords:
@@ -3824,8 +3824,8 @@ def create_map(points_data, coastline_data, geotiff_path=None, output_file='map.
     basins = sorted(set(
         feature.get('properties', {}).get('Basin_Sub_') or 'N/A'
         for feature in drawn_features
-        if feature.get('geometry', {}).get('type') == 'Point'
-           and feature.get('geometry', {}).get('coordinates')
+        if (feature.get('geometry') or {}).get('type') == 'Point'
+           and (feature.get('geometry') or {}).get('coordinates')
     ))
     marker_basins = marker_basins_list
 
