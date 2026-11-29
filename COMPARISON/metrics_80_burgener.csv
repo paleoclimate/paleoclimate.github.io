@@ -1,0 +1,19 @@
+Comparacao Burgener x GeoTIFF - 80 Ma
+Raster,80_ma_knn_idw_power4.0_smooth2.0_class-thirds_kdtree.tif
+
+"Matriz de confusao (linhas=GeoTIFF, colunas=Burgener)"
+,Seco,Semi-arido,Umido
+Seco,0,236,13589
+Semi-arido,9779,16749,132155
+Umido,15311,18617,96059
+
+Similaridade por classe
+Classe,IoU (%),Recall (%),Precisao (%),Area GeoTIFF (%),Area Burgener (%)
+Seco,0.00,0.00,0.00,4.57,8.29
+Semi-arido,9.43,10.56,47.05,52.46,11.77
+Umido,34.84,73.90,39.73,42.97,79.94
+
+Similaridade geral
+Acuracia global (%),37.29
+Kappa de Cohen,-0.0611
+Pixels comparados,302495

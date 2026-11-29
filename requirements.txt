@@ -1,0 +1,16 @@
+folium>=0.14.0
+rasterio>=1.3.0
+numpy>=1.24.0
+Pillow>=9.5.0
+matplotlib>=3.7.0
+scipy>=1.10.0
+# For PDF export (python render_map.py --pdf) and the UI/UX suite (python verify.py):
+playwright>=1.40.0
+pytest>=8.0.0
+# For color classification on raster PNGs
+opencv-python-headless>=4.9.0
+# Tests decrypt StatiCrypt pages. Publishing uses the Node staticrypt CLI.
+cryptography>=42.0.0
+# Optional: RAM (RSS) metrics; on Linux /proc is used when absent
+psutil>=5.9.0
+

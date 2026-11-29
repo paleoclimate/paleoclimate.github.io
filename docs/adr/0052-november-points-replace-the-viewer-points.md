@@ -1,0 +1,5 @@
+# The 18 November point files replace the viewer points
+
+The point files the maps interpolate were the October set (`docs/adr/0027-october-points-replace-the-viewer-points.md`). The delivery in `atualizacao_18_11` (names like `65.00Ma.geojson`, ages 65 through 145 Ma) replaces `{age}_ma.geojson`. Coastlines, basin outlines and paleozones stay. The property schema is unchanged. Blank rows whose geometry is JSON null stay in the file: 18 at 95 Ma, 2 at 100 Ma and 4 at 110 Ma, with no locality and no climate class. A feature with null geometry is skipped by bounds, interpolation and markers, the same way a missing point already was. `dict.get('geometry', {})` does not do that, because a present null is returned as null.
+
+**Considered options:** (1) byte-copy the renamed files and skip null geometry; (2) drop the blank rows on copy and leave the renderer; (3) replace coastlines and basins as well. (2) would make `GEOJSON/` differ from the delivery for rows that cannot be drawn. (3) the folder has no companion layers. The file that was handed over is the whole point set.
