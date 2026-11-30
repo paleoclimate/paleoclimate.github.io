@@ -83,13 +83,13 @@ HSV_BINS = {
 AGES = ('115', '105')
 
 # Name printed in reports, CSV headers and figure titles for each published atlas.
-ATLAS_LABELS = {'floegel': 'Floegel', 'hay': 'Hay', 'burgener': 'Burgener'}
+ATLAS_LABELS = {'floegel': 'Floegel', 'hay': 'Hay', 'burgener': 'Burgener', 'yu': 'Yu'}
 
 # Atlases whose figures may be reproduced in the published reports. Burgener comes
 # from Scotese et al. (2024), CC BY 4.0. Hay & Floegel (2012) is (c) Elsevier and not
 # open access: its scans and crops stay local (.gitignore) and the reports show only
 # the reduced three-class map, never the figure itself.
-ATLAS_IMAGE_SHAREABLE = {'burgener'}
+ATLAS_IMAGE_SHAREABLE = {'burgener', 'yu'}
 
 # Stamped into exported gcp_<age>.json. Points picked before the reference render was
 # flipped to match the transform are in a mirrored frame and must be re-picked.

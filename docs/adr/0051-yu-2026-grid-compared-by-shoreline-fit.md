@@ -1,0 +1,13 @@
+# Yu et al. (2026) paleo-Köppen grids are compared as a fourth reference
+
+Yu, Lunt, Zhang, Hu and Wang (2026, Earth-Science Reviews 279, 105543) classify the HadCM3 `scotese_08` series of Judd et al. (2024) into 13 paleo-Köppen zones, from 252 Ma to the present at about 5 Myr. Unlike Burgener et al. (2023), the zones come from a climate model, not from proxies. The classified grid is open (Mendeley Data, doi:10.17632/wzmpm3njwf.1, CC BY 4.0): one CSV per age with cell centres (3.75° × 2.5°), a land mask and the subtype. The 17 Cretaceous slices are stored unchanged in `COMPARISON/inputs/yu2026/`, with the API file list, and their SHA-256 matched the repository's.
+
+`compare_yu.py` reads the grid directly, with no colour reading. The palaeogeography is PALEOMAP, as in Burgener, so it reuses the Burgener shoreline fit and its seeding by the other ages (`compare_burgener.fit_ages`, ADR 0050). The grid is drawn into an image of 15 × 15 pixels per cell so the shoreline used by the chamfer cost is thin. Subtypes reduce like Burgener's legend: BW → Dry, BS → Semi-arid, all other zones → Humid. E (polar) is also Humid, because the scheme tests aridity first, so a polar cell is never arid. AsAw → Semi-arid is the sensitivity run.
+
+Yu ages are not on the project grid. Each project age takes the nearest Yu slice, and a tie goes to the older slice (`AGE_PAIRS`, at most 3 Myr apart, every slice used once).
+
+**Considered options:** (1) read the grid and reuse the Burgener fit; (2) rotate the grid cells with GPlates into the project frame; (3) digitize the published figure. (2) needs the PALEOMAP plate IDs of every cell, which the CSV does not carry. (3) throws away the classified values the authors published.
+
+**Result (17 ages, current rasters):** mean shore distance 2.15° → 1.35°; rotation −8.3° to +3.4° and longitude shift 10.3° to 2.8° west, changing smoothly with age, as in Burgener. Accuracy 29.5%, κ −0.066 (range −0.210 to 0.033); κ 0.098 with AsAw as Semi-arid. Over the Yu land cells, Yu is 26 / 10 / 63% Dry / Semi-arid / Humid, the PCVS 9 / 50 / 41%. At 105 Ma, for example, Yu places a dry belt across the southern subtropics of South America and Africa with a humid north, where the PCVS has a semi-arid north and centre. Yu and Burgener, both reduced and aligned the same way, agree at 56.9% and κ 0.096 over their 9 common ages (`compare_yu.py cross` → `COMPARISON/yu_x_burgener.csv`).
+
+**Limitations:** one rotation and shift per age for the whole window; the HadCM3 cells are 3.75° wide, so zones narrower than a cell cannot match. Yu et al. report that this model underestimates Amazonian humidity and resolves the Andes poorly at 0 Ma and is too cold at high latitudes in the Cretaceous.
