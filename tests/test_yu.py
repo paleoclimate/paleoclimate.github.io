@@ -82,3 +82,43 @@ def test_publish_runs_the_yu_comparison():
     import inspect
     import render_map
     assert "'compare_yu.py'" in inspect.getsource(render_map)
+
+
+def _grid_csv(tmp_path, subtype='BWh'):
+    path = tmp_path / 'grid.csv'
+    path.write_text('LON,LAT,Land,Subtype\n-1.875,1.25,1,%s\n1.875,1.25,0,\n' % subtype, encoding='utf-8')
+    return str(path)
+
+
+def test_read_grid_names_the_file_on_a_bad_row(tmp_path):
+    path = tmp_path / 'bad.csv'
+    path.write_text('LON,LAT,Land,Subtype\nx,1.25,1,BWh\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='bad.csv'):
+        yu.read_grid(str(path))
+
+
+def test_unknown_land_subtype_is_reported(tmp_path, capsys):
+    image, _plate = yu.grid_to_image(yu.read_grid(_grid_csv(tmp_path, subtype='Zz')))
+    assert (image == 0).all()
+    assert 'Zz' in capsys.readouterr().out
+
+
+def test_compare_rejects_an_age_without_inputs(monkeypatch, capsys):
+    import argparse
+    monkeypatch.setattr(yu, 'present', lambda ages=yu.AGES: ['100'])
+    with pytest.raises(SystemExit):
+        yu.cmd_compare(argparse.Namespace(age='999'))
+    assert '999' in capsys.readouterr().out
+
+
+def test_cross_skips_ages_whose_fit_failed(monkeypatch, capsys):
+    import argparse
+    monkeypatch.setattr(yu.cb, 'images_present', lambda: ['100', '105'])
+    monkeypatch.setattr(yu, 'present', lambda ages=yu.AGES: ['100', '105'])
+    monkeypatch.setattr(yu.cb, 'fit_inputs', lambda ages: ages)
+    monkeypatch.setattr(yu, 'fit_inputs', lambda ages: ages)
+    failed = {a: RuntimeError('no fit') for a in ['100', '105']}
+    monkeypatch.setattr(yu.cb, 'fit_ages', lambda inputs: failed)
+    yu.cmd_cross(argparse.Namespace())
+    out = capsys.readouterr().out
+    assert '100 Ma' in out and 'skipped' in out

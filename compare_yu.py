@@ -78,11 +78,14 @@ def summary_path():
     return os.path.join(cf.COMP_DIR, 'yu_summary.csv')
 
 
-def read_grid(path):
-    """Rows of the Yu CSV as (lon, lat, land, subtype)."""
+def read_grid(path: str) -> list[tuple[float, float, bool, str]]:
+    """Rows of the Yu CSV as (lon, lat, land, subtype); a bad row names the file."""
     with open(path, newline='', encoding='utf-8') as handle:
-        return [(float(r['LON']), float(r['LAT']), float(r['Land']) >= 0.5, r['Subtype'])
-                for r in csv.DictReader(handle)]
+        try:
+            return [(float(r['LON']), float(r['LAT']), float(r['Land']) >= 0.5, r['Subtype'])
+                    for r in csv.DictReader(handle)]
+        except (KeyError, ValueError) as exc:
+            raise ValueError(f'{os.path.basename(path)}: unreadable Yu grid row ({exc})') from exc
 
 
 def grid_to_image(rows, overrides=None):
@@ -98,9 +101,16 @@ def grid_to_image(rows, overrides=None):
     col = {lon: i for i, lon in enumerate(lons)}
     row = {lat: i for i, lat in enumerate(lats)}
     cells = np.zeros((len(lats), len(lons)), dtype=np.uint8)
+    unknown = set()
     for lon, lat, land, subtype in rows:
         if land:
-            cells[row[lat], col[lon]] = overrides.get(subtype, SUBTYPE_CLASS.get(subtype, 0))
+            code = overrides.get(subtype, SUBTYPE_CLASS.get(subtype, 0))
+            if not code:
+                unknown.add(subtype)
+            cells[row[lat], col[lon]] = code
+    if unknown:
+        # A new subtype would otherwise drop land cells without notice.
+        print(f"[yu] unmapped land subtypes left out: {', '.join(sorted(unknown))}")
     image = np.kron(cells, np.ones((UPSAMPLE, UPSAMPLE), dtype=np.uint8))
     plate = cb.PlateCarree(0, 0, CELL_LON / UPSAMPLE, CELL_LAT / UPSAMPLE,
                            west=lons[0] - CELL_LON / 2, north=lats[0] + CELL_LAT / 2)
@@ -196,6 +206,9 @@ def cmd_compare(args):
     if not ages:
         print(f'[yu] No Yu CSVs in {cf._rel(YU_DIR)}.')
         return
+    if args.age and args.age not in ages:
+        print(f'[yu] {args.age} Ma has no Yu CSV or GeoTIFF; available: {", ".join(ages)}')
+        raise SystemExit(1)
     fits = cb.fit_ages(fit_inputs(ages))
     rows, failures = [], 0
     for age in ([args.age] if args.age else ages):
@@ -204,6 +217,8 @@ def cmd_compare(args):
         except Exception as exc:
             failures += 1
             print(f'[yu] {age} Ma failed: {exc}')
+    if failures and not args.age:
+        print(f'[yu] summary keeps {len(rows)} of {len(ages)} ages; see the failures above')
     if rows and not args.age:
         with open(summary_path(), 'w', newline='', encoding='utf-8') as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
@@ -216,11 +231,15 @@ def cmd_compare(args):
 
 def cmd_cross(_args):
     """Yu x Burgener on the PCVS grid, over their common ages: do the references agree?"""
-    ages = [a for a in cb.images_present() if a in AGE_PAIRS]
+    ages = [a for a in cb.images_present() if a in AGE_PAIRS and a in present()]
     b_fits = cb.fit_ages(cb.fit_inputs(ages))
     y_fits = cb.fit_ages(fit_inputs(present()))
     rows = []
     for age in ages:
+        failed = [f for f in (b_fits.get(age), y_fits.get(age)) if f is None or isinstance(f, Exception)]
+        if failed:
+            print(f'[yu] Yu x Burgener {age} Ma skipped: {failed[0] or "no fit"}')
+            continue
         ref, meta = cf.geotiff_classes(age)
         rgb = cb.load_image(age)
         b_cls, b_mask, _cm, _m = cb.score(ref, rgb, cb.find_frame(rgb), meta, b_fits[age][0])
@@ -231,6 +250,9 @@ def cmd_cross(_args):
         rows.append({'age_ma': age, 'accuracy_pct': round(metrics.get('overall_accuracy', 0) * 100, 1),
                      'kappa': round(metrics.get('kappa', 0), 3), 'pixels': int(both.sum())})
         print(f"[yu] Yu x Burgener {age} Ma -> {rows[-1]['accuracy_pct']}% kappa {rows[-1]['kappa']}")
+    if not rows:
+        print('[yu] Yu x Burgener: no age could be scored; nothing written.')
+        return
     path = os.path.join(cf.COMP_DIR, 'yu_x_burgener.csv')
     with open(path, 'w', newline='', encoding='utf-8') as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
