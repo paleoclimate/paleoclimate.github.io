@@ -149,6 +149,46 @@ def test_coarse_scan_finds_a_large_offset(monkeypatch):
     assert after < 0.3
 
 
+def test_transport_keeps_the_same_mapping_about_another_center():
+    params, here, there = (6.0, -8.0, 3.0), (-25.0, -10.0), (-30.0, -15.0)
+    lons = np.array([-50.0, -30.0, -5.0]); lats = np.array([-40.0, -12.0, 10.0])
+    moved = burgener.transport(params, here, there)
+    expected = burgener._rotate_shift(params, here, lons, lats)
+    assert np.allclose(burgener._rotate_shift(moved, there, lons, lats), expected)
+
+
+def test_small_window_takes_the_other_ages_fit_not_a_distant_minimum(monkeypatch):
+    """Bars 12 deg apart with different lengths: in a small window the default
+    starts land one bar off (about +3 deg), a worse minimum. The large window of
+    another age finds the true offset, and seeding from it recovers it."""
+    shift = (-9.0, 2.0)
+    rgb, frame = _global_figure()
+    bars = []
+    for i, south in enumerate((-40, -32, -24, -36, -28, -20, -38)):
+        west = -70 + 12 * i
+        _paint(rgb, frame, west, west + 4, south, 0, _legend('Ca'))
+        bars.append([(west, south), (west + 4, south), (west + 4, 0), (west, 0)])
+
+    def fake_coastline(image, meta, age):
+        inverse = ~meta['transform']
+        for bar in bars:
+            pts = [inverse @ (lon + shift[0], lat + shift[1]) for lon, lat in bar]
+            cv2.polylines(image, [np.array(np.round(pts), np.int32)], True, (0, 0, 0), 1)
+        return image
+
+    monkeypatch.setattr(burgener.cf, 'draw_coastline', fake_coastline)
+    land, plate = burgener.land_mask(rgb, frame), burgener.frame_plate(frame)
+    small = _meta(-45.0, 5.0, 200, 400)
+    alone, _before, trapped = burgener.fit_shoreline('145', land, plate, small)
+    assert abs(alone[1] - shift[0]) > 6          # the trap: default starts miss it
+    fits = burgener.fit_ages({'105': (land, plate, _meta(-90.0, 15.0, 1000, 600)),
+                              '145': (land, plate, small)})
+    params, _before, after = fits['145']
+    assert params[1] == pytest.approx(shift[0], abs=0.5)
+    assert params[2] == pytest.approx(shift[1], abs=0.5)
+    assert after < trapped
+
+
 def test_plate_carree_round_trips():
     plate = burgener.PlateCarree(12, 7, 0.25, 0.25, west=-170.0, north=88.0)
     lon, lat = plate.to_lonlat(np.array([12.0, 52.0]), np.array([7.0, 47.0]))

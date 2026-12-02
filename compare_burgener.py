@@ -18,8 +18,10 @@ the frame alone georeferences them. Their palaeogeography is PALEOMAP, ours is
 the GPlates model plus the per-age frame correction, so the continents do not sit
 in the same place. A rotation plus a shift in degrees, fitted by matching the
 Burgener shoreline to our coastline (truncated chamfer distance), takes up that
-offset, the way the Floegel control points do. Both scores are written: frame
-only, and frame plus shoreline fit (the headline number).
+offset, the way the Floegel control points do. Each age is also refitted from
+the other ages' fits, so a small raster window cannot end in a distant local
+minimum (fit_ages, ADR 0053). Both scores are written: frame only, and frame
+plus shoreline fit (the headline number).
 
 Koppen-Trewartha class -> the project's three classes (standard Koppen B group):
   BWh, BWk                                  -> Dry (1)
@@ -83,6 +85,8 @@ FIT_STARTS = [(t, x, y) for t in (-10.0, 0.0, 10.0)
 FIT_MAX_ROTATION = 20.0
 FIT_MAX_SHIFT = 15.0
 COARSE_CANDIDATES = 3       # separated minima of a coarse scan refined by Powell
+FIT_SEED_BAND = (5.0, 4.0, 4.0)   # rotation, lon, lat searched around another age's fit
+FIT_SEED_GAIN = 0.01        # degrees of shore distance a seeded fit must save to replace one
 
 
 def image_path(age):
@@ -230,6 +234,23 @@ def window_center(meta):
     return ((b.left + b.right) / 2.0, (b.top + b.bottom) / 2.0)
 
 
+def transport(params, source_center, target_center):
+    """The same rotation and shift, written about another window center.
+
+    _rotate_shift turns about the window center, so one age's fit is moved to
+    another age's center before it seeds that age's search.
+    """
+    theta = np.radians(params[0])
+    dx, dy = target_center[0] - source_center[0], target_center[1] - source_center[1]
+    return (float(params[0]),
+            float(params[1] + np.cos(theta) * dx - np.sin(theta) * dy - dx),
+            float(params[2] + np.sin(theta) * dx + np.cos(theta) * dy - dy))
+
+
+def _at_limit(params, limits):
+    return any(min(value - low, high - value) < 0.05 for value, (low, high) in zip(params, limits))
+
+
 class _ShoreGrid:
     """Truncated distance (degrees) to a shoreline drawn on a lon/lat grid."""
 
@@ -254,7 +275,7 @@ def shore_edge(land):
                             np.ones((3, 3), np.uint8)) > 0
 
 
-def fit_shoreline(age, land, plate, meta, around=(0.0, 0.0, 0.0), coarse=False):
+def fit_shoreline(age, land, plate, meta, around=(0.0, 0.0, 0.0), coarse=False, seeds=None):
     """Rotation (deg) and shift (deg) that lay the atlas shore on our coastline.
 
     ``land`` is the atlas land mask in figure pixels and ``plate`` its
@@ -265,7 +286,9 @@ def fit_shoreline(age, land, plate, meta, around=(0.0, 0.0, 0.0), coarse=False):
     +-FIT_MAX_SHIFT around ``around``. With ``coarse`` (lon range, lat range)
     the shift is first scanned in 2 degree steps without rotation, for a figure
     whose corner is only approximately known; the best COARSE_CANDIDATES
-    separated minima are each refined and the lowest cost wins.
+    separated minima are each refined and the lowest cost wins. With ``seeds``
+    (absolute parameters, e.g. other ages' fits) Powell starts only from them,
+    each bounded to +-FIT_SEED_BAND around its seed.
     Returns (params, distance_before, distance_after), distances in degrees.
     """
     b = meta['bounds']
@@ -342,21 +365,66 @@ def fit_shoreline(age, land, plate, meta, around=(0.0, 0.0, 0.0), coarse=False):
             if len(centers) == COARSE_CANDIDATES:
                 break
         starts = [(t, 0.0, 0.0) for t in (-10.0, 0.0, 10.0)]
-    best, best_limits = None, None
+    runs = []
     for center_params in centers:
         limits = [(center_params[0] - FIT_MAX_ROTATION, center_params[0] + FIT_MAX_ROTATION),
                   (center_params[1] - FIT_MAX_SHIFT, center_params[1] + FIT_MAX_SHIFT),
                   (center_params[2] - FIT_MAX_SHIFT, center_params[2] + FIT_MAX_SHIFT)]
-        for start in starts:
-            start = tuple(a + s for a, s in zip(center_params, start))
-            result = minimize(cost, start, method='Powell', bounds=limits,
-                              options={'xtol': 0.01, 'ftol': 1e-4})
-            if best is None or result.fun < best.fun:
-                best, best_limits = result, limits
+        runs += [(tuple(a + s for a, s in zip(center_params, start)), limits) for start in starts]
+    if seeds is not None:
+        # Bounded Powell line searches span the whole interval, so even from a
+        # good start they can land in a distant, costlier basin. A seed is only
+        # searched in a narrow band, and a fit that ends on the band edge is dropped.
+        runs = [(tuple(seed), [(v - w, v + w) for v, w in zip(seed, FIT_SEED_BAND)])
+                for seed in seeds]
+    best, best_limits = None, None
+    for start, limits in runs:
+        result = minimize(cost, start, method='Powell', bounds=limits,
+                          options={'xtol': 0.01, 'ftol': 1e-4})
+        if seeds is not None and _at_limit(result.x, limits):
+            continue
+        if best is None or result.fun < best.fun:
+            best, best_limits = result, limits
+    if best is None:
+        raise RuntimeError(f'{age} Ma: every seeded shoreline fit stopped at its band edge')
     params = tuple(float(p) for p in best.x)
-    if any(min(value - low, high - value) < 0.05 for value, (low, high) in zip(params, best_limits)):
+    if _at_limit(params, best_limits):
         raise RuntimeError(f'{age} Ma: shoreline fit stopped at the search limit {params}')
     return params, cost((0.0, 0.0, 0.0)), float(best.fun)
+
+
+def fit_ages(inputs):
+    """Shoreline fit of every age, also started from the other ages' fits.
+
+    ``inputs`` maps age -> (land, plate, meta). With a small raster window the
+    default starts can end in a distant local minimum: at 145 Ma with the
+    106-node mesh Powell stopped 4.5 deg east (cost 1.76) while the other ages
+    sit 3-10 deg west and the westward minimum costs 1.42. Each age is refitted
+    from the other ages' fits, moved to its window center (``transport``); the
+    lowest cost wins, but a seed must save FIT_SEED_GAIN: a smaller gain is the
+    same minimum within Powell's tolerance (120 Ma: 0.00015 deg) (ADR 0053).
+    Returns age -> (params, before, after), or the RuntimeError of a failed fit.
+    """
+    first = {}
+    for age, (land, plate, meta) in inputs.items():
+        try:
+            first[age] = fit_shoreline(age, land, plate, meta)
+        except RuntimeError as exc:
+            first[age] = exc
+    fits = dict(first)
+    for age, (land, plate, meta) in inputs.items():
+        seeds = [transport(fit[0], window_center(inputs[other][2]), window_center(meta))
+                 for other, fit in first.items()
+                 if other != age and not isinstance(fit, RuntimeError)]
+        if not seeds:
+            continue
+        try:
+            refit = fit_shoreline(age, land, plate, meta, seeds=seeds)
+        except RuntimeError:
+            continue
+        if isinstance(fits[age], RuntimeError) or refit[2] < fits[age][2] - FIT_SEED_GAIN:
+            fits[age] = refit
+    return fits
 
 
 def warp_to_raster(rgb, plate, meta, params=None):
@@ -419,8 +487,22 @@ def _extra_rows(frame_metrics, sensitivity_metrics):
     )
 
 
-def score_age(age):
-    """Score one age; returns the summary row, or None when an input is missing."""
+def fit_inputs(ages):
+    """age -> (land, plate, meta) for every age with a figure and a raster."""
+    inputs = {}
+    for age in ages:
+        if os.path.isfile(image_path(age)) and os.path.isfile(cf.geotiff_path(age)):
+            rgb = load_image(age)
+            frame = find_frame(rgb)
+            inputs[age] = (land_mask(rgb, frame), frame_plate(frame), cf.geotiff_classes(age)[1])
+    return inputs
+
+
+def score_age(age, fit=None):
+    """Score one age; returns the summary row, or None when an input is missing.
+
+    ``fit`` is this age's entry of fit_ages; without it the age is fitted alone.
+    """
     if not os.path.isfile(image_path(age)):
         print(f'[burgener] {age} Ma: missing {cf._rel(image_path(age))}')
         return None
@@ -430,7 +512,11 @@ def score_age(age):
     rgb = load_image(age)
     frame = find_frame(rgb)
     ref_classes, meta = cf.geotiff_classes(age)
-    params, before, after = fit_shoreline(age, land_mask(rgb, frame), frame_plate(frame), meta)
+    if fit is None:
+        fit = fit_shoreline(age, land_mask(rgb, frame), frame_plate(frame), meta)
+    if isinstance(fit, Exception):
+        raise fit
+    params, before, after = fit
 
     atlas_classes, mask, cm, metrics = score(ref_classes, rgb, frame, meta, params)
     _c, _m, _cm, frame_metrics = score(ref_classes, rgb, frame, meta)
@@ -483,10 +569,12 @@ def cmd_compare(args):
     if not ages:
         print('[burgener] No Burgener images in COMPARISON/inputs ({age}_burgener.jpg).')
         return
+    # Every age is fitted, even with --age, because each seeds the others (fit_ages).
+    fits = fit_ages(fit_inputs(images_present()))
     rows, failures = [], 0
     for age in ages:
         try:
-            row = score_age(age)
+            row = score_age(age, fits.get(age))
         except Exception as exc:
             failures += 1
             print(f'[burgener] {age} Ma failed: {exc}')

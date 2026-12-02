@@ -1,0 +1,19 @@
+Comparacao Yu x GeoTIFF - 80 Ma
+Raster,80_ma_knn_idw_power4.0_smooth2.0_class-thirds_kdtree.tif
+
+"Matriz de confusao (linhas=GeoTIFF, colunas=Yu)"
+,Seco,Semi-arido,Umido
+Seco,0,941,16240
+Semi-arido,47895,22933,106902
+Umido,8206,15688,96396
+
+Similaridade por classe
+Classe,IoU (%),Recall (%),Precisao (%),Area GeoTIFF (%),Area Yu (%)
+Seco,0.00,0.00,0.00,5.45,17.80
+Semi-arido,11.80,12.90,57.97,56.39,12.55
+Umido,39.60,80.14,43.91,38.16,69.65
+
+Similaridade geral
+Acuracia global (%),37.86
+Kappa de Cohen,0.0494
+Pixels comparados,315201

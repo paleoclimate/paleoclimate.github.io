@@ -211,6 +211,17 @@ python compare_burgener.py compare
 
 Each age gets `COMPARISON/comparison_report_{age}_burgener.html` and `metrics_{age}_burgener.csv`; `COMPARISON/burgener_summary.csv` has one row per age. The viewer shows a **Comparison Burgener (2023)** button for those ages, next to **Comparison Hay & Flögel (2012)** at 70, 85, 95, 105, 115 and 140 Ma.
 
+## Comparison with Yu et al. (2026) palaeo-Köppen grids
+
+For **all 17 ages (145 to 65 Ma)**, the generated maps are compared with the palaeo-Köppen grids of Yu et al. (2026, Earth-Science Reviews 279, 105543), which classify HadCM3 simulations rather than proxies. The grids are open (Mendeley Data, doi:10.17632/wzmpm3njwf.1, CC BY 4.0) and stored unchanged in `COMPARISON/inputs/yu2026/`. Each Yu slice is paired with the nearest PCVS age, and the Burgener shoreline fit aligns the PALEOMAP land to our coastline (`docs/adr/0054-yu-2026-grid-compared-by-shoreline-fit.md`).
+
+```bash
+python compare_yu.py compare
+python compare_yu.py cross   # Yu x Burgener at their nine shared ages
+```
+
+Each age gets `COMPARISON/comparison_report_{age}_yu.html`, `metrics_{age}_yu.csv` and `classes_{age}_yu.png`; `COMPARISON/yu_summary.csv` has one row per age and `COMPARISON/yu_x_burgener.csv` the cross check. The viewer shows a **Comparison Yu et al. (2026)** button for those ages, and `render_map.py` runs this comparison with the others before encrypting the site.
+
 ## Notes
 
 - The map opens framed on the interpolated raster area

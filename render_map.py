@@ -4477,6 +4477,7 @@ def generate_index_html(dir_idw, output='index.html', knn=False):
                     pdfs[scope] = candidate
             comparison_path = f"COMPARISON/comparison_report_{age}.html"
             burgener_path = f"COMPARISON/comparison_report_{age}_burgener.html"
+            yu_path = f"COMPARISON/comparison_report_{age}_yu.html"
             method = _extract_method_tag(h)
             maps_list.append({
                 'path': html_path,
@@ -4487,6 +4488,7 @@ def generate_index_html(dir_idw, output='index.html', knn=False):
                 'pdf': pdfs,
                 'comparison': comparison_path if os.path.isfile(comparison_path) else '',
                 'burgener': burgener_path if os.path.isfile(burgener_path) else '',
+                'yu': yu_path if os.path.isfile(yu_path) else '',
             })
 
     if not maps_list:
@@ -4761,10 +4763,11 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
     gap: 10px;
     flex: none;
   }
-  /* Keep the Comparison and Burgener slots on every age so the header does
+  /* Keep the three comparison slots (Hay & Flögel, Burgener, Yu) on every age so the header does
      not shift when an age has no report. */
   #comparisonBtn.is-absent,
-  #burgenerBtn.is-absent {
+  #burgenerBtn.is-absent,
+  #yuBtn.is-absent {
     visibility: hidden;
     pointer-events: none;
   }
@@ -4828,11 +4831,12 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
   @media (max-width: 900px) {
     header { flex-wrap: wrap; gap: 10px 14px; }
     .divider { display: none; }
-    /* The two comparison labels do not fit one phone row: let the actions
+    /* The comparison labels do not fit one phone row: let the actions
        wrap, and drop an absent slot instead of keeping its width. */
     .header-actions { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
     #comparisonBtn.is-absent,
-    #burgenerBtn.is-absent { display: none; }
+    #burgenerBtn.is-absent,
+    #yuBtn.is-absent { display: none; }
   }
 </style>
 </head>
@@ -4870,6 +4874,9 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
     <button type="button" class="btn is-absent" id="burgenerBtn"
             title="Comparison with Burgener et al. (2023)" aria-hidden="true"
             tabindex="-1">Comparison Burgener (2023)</button>
+    <button type="button" class="btn is-absent" id="yuBtn"
+            title="Comparison with Yu et al. (2026)" aria-hidden="true"
+            tabindex="-1">Comparison Yu et al. (2026)</button>
     <a class="btn" id="addPointBtn" href="add-point.html">Add points</a>
     <button class="btn btn-primary" id="pdfBtn" title="Export the raster area as a vector PDF (P)">
       <span class="btn-ico" aria-hidden="true">
@@ -4903,6 +4910,7 @@ var ctxSub = document.getElementById('ctxSub');
 var pdfBtn = document.getElementById('pdfBtn');
 var comparisonBtn = document.getElementById('comparisonBtn');
 var burgenerBtn = document.getElementById('burgenerBtn');
+var yuBtn = document.getElementById('yuBtn');
 var loader = document.getElementById('loader');
 var toast = document.getElementById('toast');
 
@@ -4983,6 +4991,7 @@ function selectMap(idx, pushHash) {
 
   setReportSlot(comparisonBtn, entry.comparison);
   setReportSlot(burgenerBtn, entry.burgener);
+  setReportSlot(yuBtn, entry.yu);
   if (pushHash !== false) {
     history.replaceState(null, '', '#age=' + entry.age);
   }
@@ -5146,6 +5155,10 @@ burgenerBtn.addEventListener('click', function() {
   var entry = MAPS[current];
   if (entry.burgener) window.open(entry.burgener, '_blank');
 });
+yuBtn.addEventListener('click', function() {
+  var entry = MAPS[current];
+  if (entry.yu) window.open(entry.yu, '_blank');
+});
 frame.addEventListener('load', function() {
   loader.classList.remove('on');
   pdfBtn.disabled = false;
@@ -5170,7 +5183,7 @@ setTimeout(function () { selectMap(initialIndex(), false); }, 0);
 </html>"""
 
 def _rescore_comparisons():
-    """Rescore the published atlases (Hay & Floegel, Burgener) on the new rasters.
+    """Rescore the published atlases (Hay & Floegel, Chumakov, Burgener, Yu) on the new rasters.
 
     Runs before index.html is written, so the viewer links every report that exists.
     """
@@ -5184,6 +5197,7 @@ def _rescore_comparisons():
         [sys.executable, '-u', compare, 'compare', '--atlas', 'hay'],
         [sys.executable, '-u', os.path.join(repo, 'compare_chumakov.py'), 'compare'],
         [sys.executable, '-u', os.path.join(repo, 'compare_burgener.py'), 'compare'],
+        [sys.executable, '-u', os.path.join(repo, 'compare_yu.py'), 'compare'],
     )
     for command in commands:
         completed = subprocess.run(command, cwd=repo, env=environment)
