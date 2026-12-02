@@ -67,3 +67,18 @@ def test_sensitivity_moves_asaw_to_semiarid():
     assert image[centre, centre] == SEMI
     image, _p = yu.grid_to_image(rows)
     assert image[centre, centre] == HUMID
+
+
+def test_viewer_template_has_the_yu_slot():
+    import render_map
+    html = render_map.INDEX_TEMPLATE
+    assert 'id="yuBtn"' in html
+    assert 'setReportSlot(yuBtn, entry.yu)' in html
+    assert '#yuBtn.is-absent' in html
+    assert '>Comparison Yu et al. (2026)</button>' in html
+
+
+def test_publish_runs_the_yu_comparison():
+    import inspect
+    import render_map
+    assert "'compare_yu.py'" in inspect.getsource(render_map)

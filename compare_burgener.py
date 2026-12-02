@@ -20,7 +20,7 @@ in the same place. A rotation plus a shift in degrees, fitted by matching the
 Burgener shoreline to our coastline (truncated chamfer distance), takes up that
 offset, the way the Floegel control points do. Each age is also refitted from
 the other ages' fits, so a small raster window cannot end in a distant local
-minimum (fit_ages, ADR 0050). Both scores are written: frame only, and frame
+minimum (fit_ages, ADR 0053). Both scores are written: frame only, and frame
 plus shoreline fit (the headline number).
 
 Koppen-Trewartha class -> the project's three classes (standard Koppen B group):
@@ -402,7 +402,7 @@ def fit_ages(inputs):
     sit 3-10 deg west and the westward minimum costs 1.42. Each age is refitted
     from the other ages' fits, moved to its window center (``transport``); the
     lowest cost wins, but a seed must save FIT_SEED_GAIN: a smaller gain is the
-    same minimum within Powell's tolerance (120 Ma: 0.00015 deg) (ADR 0050).
+    same minimum within Powell's tolerance (120 Ma: 0.00015 deg) (ADR 0053).
     Returns age -> (params, before, after), or the RuntimeError of a failed fit.
     """
     first = {}

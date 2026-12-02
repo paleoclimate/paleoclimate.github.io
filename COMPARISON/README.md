@@ -152,6 +152,17 @@ python compare_burgener.py compare --age 105
 
 De-para: BWh/BWk = Seco; BSh/BSk = Semi-árido; A, C e D = Úmido. O relatório traz também a nota só com a moldura (sem ajuste) e a variante As/Aw = Semi-árido. Saídas: `comparison_report_<idade>_burgener.html`, `metrics_<idade>_burgener.csv`, `classes_<idade>_burgener.png`, `warped_burgener_<idade>.png` e `burgener_summary.csv`.
 
+### 5. Yu et al. (2026), grade paleo-Köppen aberta
+
+As grades de Yu et al. (2026, Earth-Science Reviews 279, 105543) classificam simulações do HadCM3 em 13 zonas paleo-Köppen, de 252 Ma ao presente. As 17 fatias do Cretáceo estão sem alteração em `inputs/yu2026/` (Mendeley Data, doi:10.17632/wzmpm3njwf.1, CC BY 4.0), com a lista de arquivos da API. Cada fatia é pareada com a idade do PCVS mais próxima, e o ajuste de costa do Burgener alinha a terra do PALEOMAP à nossa costa (ver `docs/adr/0054-yu-2026-grid-compared-by-shoreline-fit.md`).
+
+```bash
+python compare_yu.py compare
+python compare_yu.py cross
+```
+
+De-para igual ao do Burgener. Saídas: `comparison_report_<idade>_yu.html`, `metrics_<idade>_yu.csv`, `classes_<idade>_yu.png`, `warped_yu_<idade>.png`, `yu_summary.csv` e `yu_x_burgener.csv` (Yu × Burgener nas nove idades em comum).
+
 ---
 
 ## Comandos auxiliares
